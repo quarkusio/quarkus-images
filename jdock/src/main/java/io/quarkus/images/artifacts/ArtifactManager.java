@@ -31,10 +31,21 @@ public class ArtifactManager {
 
     public void download(Artifact artifact) {
         if (artifact.store.isFile()) {
-            System.out.println(
-                    "↪️\tSkipping download of " + artifact.name + " - " + artifact.store.getAbsolutePath() + " exists");
-            verify(artifact);
-            return;
+            // Mandrel dev build artifact has mandrel repo git sha suffix in its name.
+            // Mere JDK update changes the sha256 hashsum of the file but not its name.
+            // Re-use the file only if the sha256 matches, re-download again otherwise.
+            if (artifact.sha256 == null || artifact.sha256.equalsIgnoreCase(shaSum256(artifact.store))) {
+                System.out.println(
+                        "↪️\tSkipping download of " + artifact.name + " - " + artifact.store.getAbsolutePath() + " exists");
+                verify(artifact);
+                return;
+            }
+            System.out.println("♻️\tCached " + artifact.name + " does not match expected SHA-256 ("
+                    + artifact.store.getAbsolutePath() + "); re-downloading");
+            if (!artifact.store.delete()) {
+                throw new UncheckedIOException(
+                        new IOException("Failed to delete stale cached artifact " + artifact.store.getAbsolutePath()));
+            }
         }
         System.out.println("⬇️\tDownloading " + artifact.name);
         try (ReadableByteChannel readableByteChannel = Channels.newChannel(new URL(artifact.url).openStream());
