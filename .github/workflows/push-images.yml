@@ -9,6 +9,9 @@ jobs:
   build-images:
     name: Build and Push images
     runs-on: ubuntu-latest
+    env:
+      # Maven Central: attempt re-try
+      MAVEN_ARGS: "-Daether.connector.http.retryHandler.count=10 -Daether.connector.http.retryHandler.serviceUnavailable=429,503"
     strategy:
       fail-fast: false
       matrix:
